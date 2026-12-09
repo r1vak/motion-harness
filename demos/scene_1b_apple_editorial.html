@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Solis — Borderless Treasury Commercial (GSAP 3.13+)</title>
+  <style>
+    :root {
+      --paper: #F5F3EE;
+      --paper-deep: #ECE8DF;
+      --card: #FCFBF8;
+      --ink: #141413;
+      --stone: #636059;
+      --line: rgba(20, 20, 19, 0.12);
+      --obsidian: #111214;
+      --obsidian-card: #181A1E;
+      --obsidian-line: rgba(245, 243, 238, 0.12);
+      --paper-ink: #F5F3EE;
+      --paper-muted: #9B978E;
+      --accent: #E8471B;
+      --emerald: #0F766E;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #141413;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: geometricPrecision;
+    }
+    .mono {
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    #stage-wrap {
+      width: 1920px;
+      height: 1080px;
+      position: relative;
+      overflow: hidden;
+      background: var(--paper);
+      transform-origin: center center;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
+    }
+
+    /* SplitText masked line padding prevents descenders (g, p, q, y) from clipping */
+    .split-line-mask {
+      padding-top: 0.06em;
+      padding-bottom: 0.24em;
+      margin-top: -0.06em;
+      margin-bottom: -0.24em;
+    }
+
+    /* Adaptive @r1vak watermark placed identically inside each Act so wipes flip ink cleanly */
+    .wm-mark {
+      position: absolute;
+      right: 44px;
+      bottom: 34px;
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      z-index: 60;
+    }
+    .wm-paper { color: rgba(20, 20, 19, 0.36); }
+    .wm-obsidian { color: rgba(245, 243, 238, 0.40); }
+
+    .paper-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 88% 82% at 50% 48%, transparent 62%, rgba(20, 20, 19, 0.04) 100%);
+      pointer-events: none;
+      z-index: 40;
+    }
+    .obsidian-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 84% 76% at 50% 45%, rgba(232, 71, 27, 0.055), transparent 65%);
+      pointer-events: none;
+      z-index: 40;
+    }
+    .corner-ticks {
+      position: absolute;
+      inset: 76px 96px;
+      pointer-events: none;
+      z-index: 45;
+    }
+    .tick {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-style: solid;
+      border-width: 0;
+    }
+    .tick-dark { border-color: rgba(20, 20, 19, 0.20); }
+    .tick-light { border-color: rgba(245, 243, 238, 0.20); }
+    .tick.tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
+    .tick.tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; }
+    .tick.bl { bottom: 0; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+    .tick.br { bottom: 0; right: 0; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+
+    /* ACT I: Warm Paper — Swiss Editorial Poster + Zurich -> Tokyo Corridor */
+    #act-1 {
+      position: absolute;
+      inset: 0;
+      padding: 120px 148px;
+      display: grid;
+      grid-template-columns: 1.06fr 0.94fr;
+      align-items: center;
+      gap: 56px;
+      background: var(--paper);
+      z-index: 10;
+    }
+    .hero-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+    .headline {
+      font-size: 128px;
+      line-height: 1.06;
+      letter-spacing: -0.042em;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .headline .accent-word {
+      color: var(--accent);
+    }
+    .poster-rule {
+      width: 240px;
+      height: 2px;
+      background: var(--ink);
+      transform-origin: left center;
+    }
+    .poster-note {
+      font-size: 27px;
+      line-height: 1.48;
+      color: var(--stone);
+      letter-spacing: -0.012em;
+      max-width: 560px;
+    }
+    .corridor-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .corridor-box svg {
+      width: 700px;
+      height: 620px;
+      overflow: visible;
+    }
+
+    /* Leading vermilion curtain edge bar for Act I -> Act II wipe */
+    #wipe-bar-2 {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 4px;
+      background: var(--accent);
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    /* ACT II: Deep Obsidian — Multi-Currency Treasury Desk */
+    #act-2 {
+      position: absolute;
+      inset: 0;
+      background: var(--obsidian);
+      color: var(--paper-ink);
+      z-index: 20;
+      clip-path: inset(0% 0% 0% 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 112px 144px;
+      will-change: clip-path;
+    }
+    .act2-shell {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 54px;
+    }
+    .act2-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 40px;
+    }
+    .act2-headline {
+      font-size: 102px;
+      line-height: 1.06;
+      letter-spacing: -0.04em;
+      font-weight: 700;
+      color: var(--paper-ink);
+    }
+    .act2-headline span {
+      color: var(--accent);
+    }
+    .act2-spec {
+      font-size: 18px;
+      letter-spacing: 0.04em;
+      color: var(--paper-muted);
+      padding-bottom: 14px;
+      white-space: nowrap;
+    }
+    .fx-rails {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .fx-rail {
+      background: var(--obsidian-card);
+      border: 1px solid var(--obsidian-line);
+      border-radius: 20px;
+      padding: 28px 36px;
+      display: grid;
+      grid-template-columns: 230px 1fr 310px 92px;
+      align-items: center;
+      gap: 32px;
+    }
+    .fx-rail.primary {
+      border-color: rgba(232, 71, 27, 0.36);
+    }
+    .rail-pair-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rail-pair {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--paper-ink);
+      letter-spacing: -0.02em;
+    }
+    .rail-rate {
+      font-size: 15px;
+      color: var(--paper-muted);
+    }
+    .rail-track-wrap {
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+    .rail-track-wrap svg {
+      width: 100%;
+      height: 24px;
+      overflow: visible;
+    }
+    .rail-amount {
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--paper-ink);
+      text-align: right;
+    }
+    .rail-time {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent);
+      text-align: right;
+    }
+    .rail-time.paper {
+      color: var(--paper-muted);
+    }
+
+    /* ACT III: Warm Paper — Sculpted Titanium Card + Instant Wire Console */
+    #act-3 {
+      position: absolute;
+      inset: 0;
+      background: var(--paper);
+      z-index: 30;
+      clip-path: inset(100% 0% 0% 0%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 108px 136px;
+      will-change: clip-path;
+    }
+    #act3-rig {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 1480px;
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 56px;
+      align-items: center;
+    }
+    .card-stage {
+      perspective: 1600px;
+      display: flex;
+      justify-content: center;
+    }
+    .solis-card {
+      width: 620px;
+      height: 392px;
+      border-radius: 26px;
+      background: linear-gradient(140deg, #1E2129 0%, #101217 65%, #191B22 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 38px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      color: #F8FAFC;
+      box-shadow:
+        0 42px 90px rgba(20, 20, 19, 0.24),
+        0 6px 18px rgba(20, 20, 19, 0.14);
+      transform-style: preserve-3d;
+    }
+    .card-sheen {
+      position: absolute;
+      top: -120px;
+      left: 0;
+      width: 240px;
+      height: 640px;
+      transform: translate3d(-280px, 0, 0) rotate(22deg);
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+      pointer-events: none;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: relative;
+      z-index: 2;
+    }
+    .card-brand {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+    }
+    .card-tier {
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      color: rgba(248, 250, 252, 0.55);
+    }
+    .card-mid {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-bot {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .card-holder {
+      font-size: 18px;
+      letter-spacing: 0.04em;
+      color: rgba(248, 250, 252, 0.85);
+    }
+    .card-digits {
+      font-size: 20px;
+      color: rgba(248, 250, 252, 0.58);
+      letter-spacing: 0.08em;
+    }
+
+    .wire-panel {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 30px;
+      padding: 48px 50px;
+      box-shadow:
+        0 30px 72px rgba(20, 20, 19, 0.07),
+        0 2px 6px rgba(20, 20, 19, 0.03);
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+    .wire-route {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 17px;
+      color: var(--stone);
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .wire-amount-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .wire-jpy {
+      font-size: 84px;
+      font-weight: 700;
+      letter-spacing: -0.045em;
+      line-height: 1.04;
+      color: var(--ink);
+    }
+    .wire-usd {
+      font-size: 22px;
+      color: var(--stone);
+    }
+    .wire-cta {
+      height: 76px;
+      border-radius: 18px;
+      background: var(--ink);
+      color: #FCFBF8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      font-size: 23px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      transform-origin: center center;
+    }
+    .wire-receipt {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 22px;
+      border-radius: 16px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      font-size: 18px;
+      color: var(--ink);
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    .wire-receipt span.cleared {
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    /* ACT IV: Deep Obsidian — High-Contrast Iconic Solis Packshot */
+    #act-4 {
+      position: absolute;
+      inset: 0;
+      background: var(--obsidian);
+      color: var(--paper-ink);
+      z-index: 40;
+      clip-path: inset(100% 0% 0% 0%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 120px;
+      will-change: clip-path;
+    }
+    .packshot-rig {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+    .packshot-word {
+      font-size: 164px;
+      font-weight: 700;
+      letter-spacing: -0.055em;
+      line-height: 0.98;
+      color: var(--paper-ink);
+    }
+    .packshot-word span {
+      color: var(--accent);
+    }
+    .packshot-sub {
+      font-size: 36px;
+      color: var(--paper-muted);
+      letter-spacing: -0.02em;
+    }
+    .packshot-url {
+      font-size: 22px;
+      color: var(--accent);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <!-- ACT I: Warm Paper — Swiss Editorial Poster + Global Settlement Arc -->
+    <section id="act-1">
+      <div class="paper-vignette"></div>
+      <div class="corner-ticks">
+        <div class="tick tick-dark tl"></div>
+        <div class="tick tick-dark tr"></div>
+        <div class="tick tick-dark bl"></div>
+        <div class="tick tick-dark br"></div>
+      </div>
+
+      <div class="hero-copy">
+        <h1 id="act1-headline" class="headline">
+          Move capital<br />
+          <span class="accent-word">at light speed.</span>
+        </h1>
+        <div id="act1-rule" class="poster-rule"></div>
+        <p id="act1-note" class="poster-note">
+          Treasury settlement across 40 currencies with zero correspondent lag.
+        </p>
+      </div>
+
+      <div class="corridor-box">
+        <svg id="corridor-svg" viewBox="0 0 700 620" fill="none">
+          <circle id="ring-outer" cx="330" cy="310" r="244" stroke="#141413" stroke-opacity="0.16" stroke-width="1.5" />
+          <circle id="ring-mid" cx="330" cy="310" r="172" stroke="#141413" stroke-opacity="0.18" stroke-width="1.5" stroke-dasharray="5 8" />
+          <ellipse id="meridian-1" cx="330" cy="310" rx="106" ry="244" stroke="#141413" stroke-opacity="0.14" stroke-width="1.5" />
+          <line id="equator" x1="86" y1="310" x2="574" y2="310" stroke="#141413" stroke-opacity="0.14" stroke-width="1.5" />
+
+          <!-- Zurich -> Tokyo curved trajectory -->
+          <path id="flight-arc" d="M 144 364 C 228 118, 424 114, 505 254" stroke="#E8471B" stroke-width="5.5" stroke-linecap="round" />
+
+          <circle id="node-zrh" cx="144" cy="364" r="9" fill="#141413" />
+          <circle id="node-tyo" cx="505" cy="254" r="10" fill="#E8471B" />
+          <circle id="packet-dot" cx="144" cy="364" r="7" fill="#FCFBF8" stroke="#E8471B" stroke-width="3.5" />
+
+          <text x="116" y="408" fill="#141413" font-size="18" font-weight="700" font-family="ui-monospace, Menlo, monospace">ZURICH · CHF</text>
+          <text id="label-tyo" x="524" y="260" fill="#E8471B" font-size="18" font-weight="700" font-family="ui-monospace, Menlo, monospace" opacity="0">TOKYO · JPY</text>
+        </svg>
+      </div>
+
+      <div class="wm-mark wm-paper">@r1vak</div>
+    </section>
+
+    <div id="wipe-bar-2"></div>
+
+    <!-- ACT II: Deep Obsidian — Multi-Currency Treasury Desk -->
+    <section id="act-2">
+      <div class="obsidian-vignette"></div>
+      <div class="corner-ticks">
+        <div class="tick tick-light tl"></div>
+        <div class="tick tick-light tr"></div>
+        <div class="tick tick-light bl"></div>
+        <div class="tick tick-light br"></div>
+      </div>
+
+      <div class="act2-shell">
+        <div class="act2-header">
+          <h2 id="act2-headline" class="act2-headline">
+            40 currencies.<br />
+            <span>One ledger.</span>
+          </h2>
+          <div class="act2-spec mono">0.00% FX MARKUP · T+0 SETTLEMENT</div>
+        </div>
+
+        <div class="fx-rails">
+          <div id="rail-1" class="fx-rail primary">
+            <div class="rail-pair-block">
+              <div class="rail-pair mono">CHF → JPY</div>
+              <div class="rail-rate mono">FX 150.49</div>
+            </div>
+            <div class="rail-track-wrap">
+              <svg viewBox="0 0 600 24" fill="none">
+                <line x1="0" y1="12" x2="600" y2="12" stroke="rgba(245,243,238,0.12)" stroke-width="2" />
+                <line id="rail-line-1" x1="0" y1="12" x2="600" y2="12" stroke="#E8471B" stroke-width="3.5" stroke-linecap="round" />
+                <circle id="rail-dot-1" cx="0" cy="12" r="6" fill="#F5F3EE" stroke="#E8471B" stroke-width="3" />
+              </svg>
+            </div>
+            <div id="rail-amt-1" class="rail-amount mono">¥0</div>
+            <div class="rail-time mono">1.2s</div>
+          </div>
+
+          <div id="rail-2" class="fx-rail">
+            <div class="rail-pair-block">
+              <div class="rail-pair mono">USD → EUR</div>
+              <div class="rail-rate mono">FX 0.9214</div>
+            </div>
+            <div class="rail-track-wrap">
+              <svg viewBox="0 0 600 24" fill="none">
+                <line x1="0" y1="12" x2="600" y2="12" stroke="rgba(245,243,238,0.12)" stroke-width="2" />
+                <line id="rail-line-2" x1="0" y1="12" x2="600" y2="12" stroke="#F5F3EE" stroke-width="3" stroke-linecap="round" />
+                <circle id="rail-dot-2" cx="0" cy="12" r="5.5" fill="#111214" stroke="#F5F3EE" stroke-width="3" />
+              </svg>
+            </div>
+            <div id="rail-amt-2" class="rail-amount mono">€0</div>
+            <div class="rail-time paper mono">0.9s</div>
+          </div>
+
+          <div id="rail-3" class="fx-rail">
+            <div class="rail-pair-block">
+              <div class="rail-pair mono">GBP → SGD</div>
+              <div class="rail-rate mono">FX 1.7082</div>
+            </div>
+            <div class="rail-track-wrap">
+              <svg viewBox="0 0 600 24" fill="none">
+                <line x1="0" y1="12" x2="600" y2="12" stroke="rgba(245,243,238,0.12)" stroke-width="2" />
+                <line id="rail-line-3" x1="0" y1="12" x2="600" y2="12" stroke="#F5F3EE" stroke-width="3" stroke-linecap="round" />
+                <circle id="rail-dot-3" cx="0" cy="12" r="5.5" fill="#111214" stroke="#F5F3EE" stroke-width="3" />
+              </svg>
+            </div>
+            <div id="rail-amt-3" class="rail-amount mono">S$0</div>
+            <div class="rail-time paper mono">1.1s</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wm-mark wm-obsidian">@r1vak</div>
+    </section>
+
+    <!-- ACT III: Warm Paper — Sculpted Titanium Card + Instant Wire Confirmation -->
+    <section id="act-3">
+      <div class="paper-vignette"></div>
+      <div class="corner-ticks">
+        <div class="tick tick-dark tl"></div>
+        <div class="tick tick-dark tr"></div>
+        <div class="tick tick-dark bl"></div>
+        <div class="tick tick-dark br"></div>
+      </div>
+
+      <div id="act3-rig">
+        <div class="card-stage">
+          <div id="solis-card" class="solis-card">
+            <div id="card-sheen" class="card-sheen"></div>
+            <div class="card-top">
+              <span class="card-brand">Solis.</span>
+              <span class="card-tier mono">TREASURY</span>
+            </div>
+
+            <div class="card-mid">
+              <svg width="68" height="52" viewBox="0 0 68 52" fill="none">
+                <rect id="chip-rect" x="2" y="2" width="64" height="48" rx="9" stroke="#E5C07B" stroke-width="2" />
+                <line id="chip-l1" x1="22" y1="2" x2="22" y2="50" stroke="#E5C07B" stroke-opacity="0.7" stroke-width="1.5" />
+                <line id="chip-l2" x1="46" y1="2" x2="46" y2="50" stroke="#E5C07B" stroke-opacity="0.7" stroke-width="1.5" />
+                <line id="chip-l3" x1="2" y1="26" x2="66" y2="26" stroke="#E5C07B" stroke-opacity="0.7" stroke-width="1.5" />
+              </svg>
+              <span class="mono" style="font-size:15px;color:#E8471B;letter-spacing:0.08em;">MULTI-CCY</span>
+            </div>
+
+            <div class="card-bot">
+              <span class="card-holder mono">K. TAKAHASHI</span>
+              <span class="card-digits mono">•••• 4092</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="wire-panel">
+          <div class="wire-route mono">
+            <span>ZURICH → TOKYO</span>
+            <span>FX 150.49</span>
+          </div>
+
+          <div class="wire-amount-block">
+            <div id="wire-jpy" class="wire-jpy mono">¥0</div>
+            <div id="wire-usd" class="wire-usd mono">$16,280.00 USD debited</div>
+          </div>
+
+          <div id="wire-cta" class="wire-cta">
+            <svg id="cta-check-svg" width="26" height="26" viewBox="0 0 26 26" fill="none" style="display:none;">
+              <path id="cta-check-path" d="M5 13.5L10.5 19L21 8" stroke="#FCFBF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span id="wire-cta-text">Send Instant Wire</span>
+          </div>
+
+          <div id="wire-receipt" class="wire-receipt">
+            <span>Mizuho Corporate · Tokyo</span>
+            <span class="cleared mono">CLEARED 1.2s</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wm-mark wm-paper">@r1vak</div>
+    </section>
+
+    <!-- ACT IV: Deep Obsidian — High-Contrast Brand Packshot -->
+    <section id="act-4">
+      <div class="obsidian-vignette"></div>
+      <div class="corner-ticks">
+        <div class="tick tick-light tl"></div>
+        <div class="tick tick-light tr"></div>
+        <div class="tick tick-light bl"></div>
+        <div class="tick tick-light br"></div>
+      </div>
+
+      <div id="packshot-rig" class="packshot-rig">
+        <div id="packshot-word" class="packshot-word">Solis<span>.</span></div>
+        <svg width="260" height="6" viewBox="0 0 260 6" fill="none">
+          <line id="packshot-rule" x1="0" y1="3" x2="260" y2="3" stroke="#E8471B" stroke-width="3" />
+        </svg>
+        <div id="packshot-sub" class="packshot-sub">Global treasury without borders.</div>
+        <div id="packshot-url" class="packshot-url mono">solis.finance</div>
+      </div>
+
+      <div class="wm-mark wm-obsidian">@r1vak</div>
+    </section>
+  </div>
+
+  <!-- Local GSAP 3.13+ + Official Plugins -->
+  <script src="../node_modules/gsap/dist/gsap.min.js"></script>
+  <script src="../node_modules/gsap/dist/CustomEase.min.js"></script>
+  <script src="../node_modules/gsap/dist/SplitText.min.js"></script>
+  <script src="../node_modules/gsap/dist/DrawSVGPlugin.min.js"></script>
+
+  <script>
+    (function () {
+      const stage = document.getElementById("stage-wrap");
+      function fitStage() {
+        const sx = window.innerWidth / 1920;
+        const sy = window.innerHeight / 1080;
+        stage.style.transform = `scale(${Math.min(sx, sy)})`;
+      }
+      fitStage();
+      window.addEventListener("resize", fitStage);
+
+      gsap.registerPlugin(SplitText, DrawSVGPlugin, CustomEase);
+      CustomEase.create("editorialOut", "M0,0 C0.14,0.88 0.22,1 1,1");
+      CustomEase.create("tactileSnap", "M0,0 C0.18,1.18 0.36,1 1,1");
+
+      let masterTl = null;
+
+      function moveFlightDot(u) {
+        const arc = document.getElementById("flight-arc");
+        const dot = document.getElementById("packet-dot");
+        if (arc && dot && typeof arc.getTotalLength === "function") {
+          const pt = arc.getPointAtLength(u * arc.getTotalLength());
+          dot.setAttribute("cx", pt.x.toFixed(2));
+          dot.setAttribute("cy", pt.y.toFixed(2));
+        }
+      }
+
+      function buildTimeline() {
+        const splitH1 = SplitText.create("#act1-headline", {
+          type: "lines",
+          mask: "lines",
+          linesClass: "split-line",
+        });
+        const splitNote = SplitText.create("#act1-note", {
+          type: "lines",
+          mask: "lines",
+          linesClass: "split-line",
+        });
+        const splitH2 = SplitText.create("#act2-headline", {
+          type: "lines",
+          mask: "lines",
+          linesClass: "split-line",
+        });
+
+        // Instant t=0 hook state (NOT empty paper)
+        gsap.set(splitH1.lines[0], { yPercent: 0 });
+        gsap.set(splitH1.lines[1], { yPercent: 128 });
+        gsap.set(splitNote.lines, { yPercent: 128, opacity: 0 });
+        gsap.set("#act1-rule", { scaleX: 0.28 });
+        gsap.set("#corridor-svg", { x: -10 });
+        gsap.set("#ring-outer", { drawSVG: "0% 55%" });
+        gsap.set("#ring-mid, #meridian-1, #equator", { drawSVG: "0%" });
+        gsap.set("#flight-arc", { drawSVG: "0% 18%" });
+        gsap.set("#node-tyo", { scale: 0, transformOrigin: "center center" });
+
+        // Act II initial states
+        gsap.set("#act-2", { clipPath: "inset(0% 0% 0% 100%)" });
+        gsap.set("#wipe-bar-2", { x: 1920, opacity: 0 });
+        gsap.set(splitH2.lines, { yPercent: 128 });
+        gsap.set("#rail-1, #rail-2, #rail-3", { y: 28, opacity: 0 });
+        gsap.set("#rail-line-1, #rail-line-2, #rail-line-3", { drawSVG: "0%" });
+        gsap.set("#rail-dot-1, #rail-dot-2, #rail-dot-3", { attr: { cx: 0 }, opacity: 0 });
+
+        // Act III initial states
+        gsap.set("#act-3", { clipPath: "inset(100% 0% 0% 0%)" });
+        gsap.set("#solis-card", { rotateY: -10, rotateX: 5, y: 26 });
+        gsap.set("#card-sheen", { x: -280, rotation: 22 });
+        gsap.set("#chip-rect, #chip-l1, #chip-l2, #chip-l3", { drawSVG: "0%" });
+        gsap.set("#cta-check-path", { drawSVG: "0%" });
+
+        // Act IV initial states
+        gsap.set("#act-4", { clipPath: "inset(100% 0% 0% 0%)" });
+        gsap.set("#packshot-rule", { drawSVG: "0%" });
+        gsap.set("#packshot-rig", { scale: 1.04 });
+
+        const dotState = { u: 0.14 };
+        const rail1Amt = { val: 0 };
+        const rail2Amt = { val: 0 };
+        const rail3Amt = { val: 0 };
+        const railDot1 = { x: 0 };
+        const railDot2 = { x: 0 };
+        const railDot3 = { x: 0 };
+        const jpyState = { val: 0 };
+
+        const tl = gsap.timeline({ paused: true });
+
+        // ─── ACT I (0.00s -> 2.05s): Warm Paper — Swiss Poster + Zurich -> Tokyo ───
+        tl.to("#ring-outer", { drawSVG: "0% 100%", duration: 0.80, ease: "editorialOut" }, 0.0)
+          .to("#ring-mid, #meridian-1, #equator", { drawSVG: "0% 100%", duration: 0.78, stagger: 0.06, ease: "editorialOut" }, 0.06)
+          .to(splitH1.lines[1], { yPercent: 0, duration: 0.66, ease: "editorialOut" }, 0.12)
+          .to("#act1-rule", { scaleX: 1, duration: 0.64, ease: "editorialOut" }, 0.16)
+          .to(splitNote.lines, { yPercent: 0, opacity: 1, duration: 0.60, stagger: 0.06, ease: "editorialOut" }, 0.30)
+          .to("#corridor-svg", { x: 0, duration: 1.05, ease: "editorialOut" }, 0.0)
+          .to("#flight-arc", { drawSVG: "0% 100%", duration: 1.05, ease: "editorialOut" }, 0.20)
+          .to(dotState, {
+            u: 1.0,
+            duration: 1.05,
+            ease: "editorialOut",
+            onUpdate: () => moveFlightDot(dotState.u),
+          }, 0.20)
+          .to("#node-tyo", { scale: 1, duration: 0.42, ease: "tactileSnap" }, 1.05)
+          .to("#label-tyo", { opacity: 1, duration: 0.32 }, 1.05);
+
+        // ─── ACT II (2.05s -> 4.30s): Deep Obsidian — Multi-Currency Treasury Desk ───
+        tl.set("#wipe-bar-2", { opacity: 1 }, 2.05)
+          .to("#act-2", { clipPath: "inset(0% 0% 0% 0%)", duration: 0.63, ease: "editorialOut" }, 2.05)
+          .to("#wipe-bar-2", { x: -8, duration: 0.63, ease: "editorialOut" }, 2.05)
+          .set("#wipe-bar-2", { opacity: 0 }, 2.68)
+          .to("#act-1", { x: -70, opacity: 0.25, duration: 0.63, ease: "editorialOut" }, 2.05)
+          .to(splitH2.lines, { yPercent: 0, duration: 0.56, stagger: 0.08, ease: "editorialOut" }, 2.22)
+
+          // Rail 1
+          .to("#rail-1", { y: 0, opacity: 1, duration: 0.48, ease: "editorialOut" }, 2.35)
+          .to("#rail-line-1", { drawSVG: "0% 100%", duration: 0.72, ease: "editorialOut" }, 2.45)
+          .set("#rail-dot-1", { opacity: 1 }, 2.45)
+          .to(railDot1, {
+            x: 600,
+            duration: 0.72,
+            ease: "editorialOut",
+            onUpdate: () => document.getElementById("rail-dot-1").setAttribute("cx", railDot1.x.toFixed(1)),
+          }, 2.45)
+          .to(rail1Amt, {
+            val: 2450000,
+            duration: 0.88,
+            ease: "editorialOut",
+            onUpdate: () => {
+              document.getElementById("rail-amt-1").textContent =
+                "¥" + Math.round(rail1Amt.val).toLocaleString("en-US");
+            },
+          }, 2.45)
+
+          // Rail 2
+          .to("#rail-2", { y: 0, opacity: 1, duration: 0.48, ease: "editorialOut" }, 2.52)
+          .to("#rail-line-2", { drawSVG: "0% 100%", duration: 0.72, ease: "editorialOut" }, 2.62)
+          .set("#rail-dot-2", { opacity: 1 }, 2.62)
+          .to(railDot2, {
+            x: 600,
+            duration: 0.72,
+            ease: "editorialOut",
+            onUpdate: () => document.getElementById("rail-dot-2").setAttribute("cx", railDot2.x.toFixed(1)),
+          }, 2.62)
+          .to(rail2Amt, {
+            val: 418600,
+            duration: 0.88,
+            ease: "editorialOut",
+            onUpdate: () => {
+              document.getElementById("rail-amt-2").textContent =
+                "€" + Math.round(rail2Amt.val).toLocaleString("en-US");
+            },
+          }, 2.62)
+
+          // Rail 3
+          .to("#rail-3", { y: 0, opacity: 1, duration: 0.48, ease: "editorialOut" }, 2.69)
+          .to("#rail-line-3", { drawSVG: "0% 100%", duration: 0.72, ease: "editorialOut" }, 2.79)
+          .set("#rail-dot-3", { opacity: 1 }, 2.79)
+          .to(railDot3, {
+            x: 600,
+            duration: 0.72,
+            ease: "editorialOut",
+            onUpdate: () => document.getElementById("rail-dot-3").setAttribute("cx", railDot3.x.toFixed(1)),
+          }, 2.79)
+          .to(rail3Amt, {
+            val: 194200,
+            duration: 0.88,
+            ease: "editorialOut",
+            onUpdate: () => {
+              document.getElementById("rail-amt-3").textContent =
+                "S$" + Math.round(rail3Amt.val).toLocaleString("en-US");
+            },
+          }, 2.79);
+
+        // ─── ACT III (4.30s -> 6.65s): Warm Paper — Titanium Card + Instant Wire ───
+        tl.to("#act-3", { clipPath: "inset(0% 0% 0% 0%)", duration: 0.62, ease: "editorialOut" }, 4.30)
+          .to("#solis-card", { rotateY: 0, rotateX: 0, y: 0, duration: 0.63, ease: "editorialOut" }, 4.42)
+          .to("#chip-rect, #chip-l1, #chip-l2, #chip-l3", { drawSVG: "0% 100%", duration: 0.56, stagger: 0.05, ease: "editorialOut" }, 4.55)
+          .to("#card-sheen", { x: 740, duration: 0.90, ease: "editorialOut" }, 4.65)
+          .to(jpyState, {
+            val: 2450000,
+            duration: 0.77,
+            ease: "editorialOut",
+            onUpdate: () => {
+              document.getElementById("wire-jpy").textContent =
+                "¥" + Math.round(jpyState.val).toLocaleString("en-US");
+            },
+          }, 4.55)
+          // Tactile CTA press -> Settled confirmation
+          .to("#wire-cta", { scale: 0.96, duration: 0.12, ease: "power2.in" }, 5.42)
+          .to("#wire-cta", {
+            scale: 1.0,
+            backgroundColor: "#0F766E",
+            duration: 0.34,
+            ease: "tactileSnap",
+          }, 5.54)
+          .to("#cta-check-path", { drawSVG: "0% 100%", duration: 0.33, ease: "editorialOut" }, 5.62)
+          .to("#wire-receipt", { opacity: 1, y: 0, duration: 0.40, ease: "editorialOut" }, 5.75);
+
+        // ─── ACT IV (6.65s -> 8.50s): Deep Obsidian — Iconic Solis Packshot ───
+        tl.to("#act-4", { clipPath: "inset(0% 0% 0% 0%)", duration: 0.57, ease: "editorialOut" }, 6.65)
+          .to("#packshot-rig", { scale: 1.0, duration: 0.60, ease: "editorialOut" }, 6.70)
+          .to("#packshot-rule", { drawSVG: "0% 100%", duration: 0.50, ease: "editorialOut" }, 6.85)
+          // Calm hero gallery hold to 8.50s
+          .to({}, { duration: 1.15 }, 7.35);
+
+        masterTl = tl;
+        return tl;
+      }
+
+      function updateWireUi(t) {
+        const sec = t * 8.5;
+        const svg = document.getElementById("cta-check-svg");
+        const txt = document.getElementById("wire-cta-text");
+        if (sec >= 5.54) {
+          svg.style.display = "block";
+          txt.textContent = "Settled in 1.2s";
+        } else {
+          svg.style.display = "none";
+          txt.textContent = "Send Instant Wire";
+        }
+      }
+
+      window.__SCENE_READY__ = false;
+      window.renderAt = function (tRaw) {
+        if (!masterTl) return;
+        const t = Math.max(0, Math.min(1, Number(tRaw) || 0));
+        masterTl.progress(t);
+        updateWireUi(t);
+      };
+
+      const init = async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        buildTimeline();
+        window.renderAt(0);
+        window.__SCENE_READY__ = true;
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("export") !== "1") {
+          const durationMs = 8500;
+          let start = performance.now();
+          function tick(now) {
+            const elapsed = (now - start) % durationMs;
+            window.renderAt(elapsed / durationMs);
+            requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+        }
+      };
+      init();
+    })();
+  </script>
+</body>
+</html>

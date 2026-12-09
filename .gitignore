@@ -1,0 +1,11 @@
+node_modules/
+remotion-studio/node_modules/
+frames/
+frames_*/
+*.mp4
+contact_sheet.png
+.DS_Store
+remotion-studio/out/
+blender/__pycache__/
+harness/__pycache__/
+*.blend1
