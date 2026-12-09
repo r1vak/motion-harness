@@ -45,8 +45,6 @@ Read specs/CORE_MOTION.md and ONLY specs/motion-2d.md (swap for threejs.md, blen
 
 ## The 3x3 Visual Critique Loop
 
-![3x3 Contact Sheet Visual Critique Loop](assets/contact_sheet_loop.png)
-
 What the 3x3 critique loop caught across our three showcase builds:
 - **Vektor (`remotion-studio/`):** Caught glyph shimmer caused by a slow continuous `scale()` and 3D `perspective()` drift on held text, plus a mid-word `wipe` cut between Scene 02 and Scene 03.
 - **Solis (`demos/scene_1b_apple_editorial.html`):** Caught lowercase `g` and `p` descender clipping inside `SplitText` masks and subpixel card text jitter during slow tilt holds.
@@ -64,7 +62,7 @@ motion-harness/
 ├── remotion-studio/           # Vektor Global Edge Deploy (Remotion 4, 60fps, <TransitionSeries>)
 ├── demos/                     # Solis Borderless Treasury (GSAP 3.13+ SplitText + DrawSVGPlugin, 60fps)
 ├── blender/                   # R1-01 5-Camera Cinema (r1_01_cinema.blend + bpy + 255-frame OLED sequence)
-└── assets/                    # 5:2 showcase cover & Pass 1 -> Verified 3x3 comparison plate
+└── assets/                    # 5:2 three-engine showcase cover
 ```
 
 ---
