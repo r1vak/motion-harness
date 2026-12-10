@@ -137,6 +137,8 @@
       offset: rand() * 0.25,
     }));
 
+    window.__SCENE_READY__ = false;
+
     // Pre-code 4-phase storyboard:
     // Act I (0.00 -> 0.15): Instant hook geometry + headline visible at t=0.0
     // Act II (0.15 -> 0.60): Sweeping arc & card reveal with staggered overlap
@@ -215,6 +217,7 @@
     });
 
     paint(0);
+    window.__SCENE_READY__ = true;
     if (!IS_EXPORT) requestAnimationFrame(tick);
   </script>
 </body>

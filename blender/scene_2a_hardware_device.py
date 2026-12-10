@@ -282,6 +282,11 @@ def make_oled_sequence_mat():
     bsdf.inputs["Coat Roughness"].default_value = 0.02
 
     first_frame = os.path.join(OLED_DIR, "oled_0001.png")
+    if not os.path.exists(first_frame):
+        raise FileNotFoundError(
+            f"Missing OLED sequence frame: {first_frame}. "
+            "Pre-generate the 255-frame sequence first by running: node blender/generate_oled_sequence.mjs"
+        )
     img_seq = bpy.data.images.load(first_frame)
     img_seq.source = "SEQUENCE"
 
@@ -832,11 +837,20 @@ def main():
 
         scene.render.engine = "CYCLES"
         prefs = bpy.context.preferences.addons["cycles"].preferences
-        prefs.compute_device_type = "METAL"
-        prefs.get_devices()
-        for d in prefs.devices:
-            d.use = (d.type == "METAL")
-        scene.cycles.device = "GPU"
+        selected_backend = "CPU"
+        for backend in ("METAL", "OPTIX", "CUDA"):
+            try:
+                prefs.compute_device_type = backend
+                prefs.get_devices()
+                matched = [d for d in prefs.devices if d.type == backend]
+                if matched:
+                    for d in prefs.devices:
+                        d.use = (d.type == backend)
+                    selected_backend = backend
+                    break
+            except Exception:
+                continue
+        scene.cycles.device = "CPU" if selected_backend == "CPU" else "GPU"
         scene.cycles.samples = 64
         scene.cycles.use_denoising = True
         scene.render.use_motion_blur = False
@@ -845,7 +859,7 @@ def main():
         scene.render.image_settings.file_format = "PNG"
         scene.render.filepath = out_png
         bpy.ops.render.render(write_still=True)
-        print(f"Rendered Cycles Metal hero still (frame {target_frame}) -> {out_png}")
+        print(f"Rendered Cycles {selected_backend} hero still (frame {target_frame}) -> {out_png}")
         return
 
     if cmd == "--render-list" and len(args) >= 3:

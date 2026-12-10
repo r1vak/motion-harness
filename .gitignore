@@ -6,6 +6,7 @@ frames_*/
 contact_sheet.png
 .DS_Store
 remotion-studio/out/
-blender/__pycache__/
-harness/__pycache__/
+__pycache__/
+**/__pycache__/
+*.pyc
 *.blend1

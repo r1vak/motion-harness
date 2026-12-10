@@ -1,24 +1,55 @@
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { chromium } from "playwright";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  loadPlaywright,
+  parsePositiveNumber,
+  requireArgValue,
+  resolveChromePath,
+} from "./chrome.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function resolveDefaultTemplate() {
+  const cwdTemplate = path.resolve(process.cwd(), "harness/template.html");
+  if (fs.existsSync(cwdTemplate)) return cwdTemplate;
+  const skillAssetTemplate = path.resolve(__dirname, "../assets/template.html");
+  if (fs.existsSync(skillAssetTemplate)) return skillAssetTemplate;
+  return "harness/template.html";
+}
 
 function parseArgs(argv) {
   const args = {
-    input: "harness/template.html",
+    input: "",
     out: "contact_sheet.png",
     width: 1080,
     height: 1350,
     chrome: process.env.CHROME_PATH || "",
+    help: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--out" && argv[i + 1]) args.out = argv[++i];
-    else if (a === "--width" && argv[i + 1]) args.width = Number(argv[++i]);
-    else if (a === "--height" && argv[i + 1]) args.height = Number(argv[++i]);
-    else if (a === "--chrome" && argv[i + 1]) args.chrome = argv[++i];
-    else if (!a.startsWith("--")) args.input = a;
+    if (a === "--help" || a === "-h") {
+      args.help = true;
+    } else if (a === "--out") {
+      args.out = requireArgValue(a, argv, i);
+      i++;
+    } else if (a === "--width") {
+      args.width = parsePositiveNumber(a, argv, i, { integer: true });
+      i++;
+    } else if (a === "--height") {
+      args.height = parsePositiveNumber(a, argv, i, { integer: true });
+      i++;
+    } else if (a === "--chrome") {
+      args.chrome = requireArgValue(a, argv, i);
+      i++;
+    } else if (a.startsWith("--")) {
+      throw new Error(`Unknown option: ${a}`);
+    } else {
+      args.input = a;
+    }
   }
+  if (!args.input) args.input = resolveDefaultTemplate();
   return args;
 }
 
@@ -39,12 +70,21 @@ function toTargetUrl(input) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log(
+      "Usage: node contact_sheet.mjs [scene.html|url] [--out contact_sheet.png] [--width 1080] [--height 1350] [--chrome <path>]"
+    );
+    return;
+  }
+
   const targetUrl = toTargetUrl(opts.input);
   const timestamps = [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0];
 
+  const { chromium } = await loadPlaywright();
+  const executablePath = resolveChromePath(opts.chrome, chromium);
   const browser = await chromium.launch({
     headless: true,
-    ...(opts.chrome ? { executablePath: opts.chrome } : {}),
+    executablePath,
   });
   const errors = [];
 
@@ -66,6 +106,9 @@ async function main() {
       () => typeof window.renderAt === "function" && window.__SCENE_READY__ !== false,
       { timeout: 20000 }
     );
+    await page.evaluate(async () => {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    });
 
     const framesBase64 = [];
     for (const t of timestamps) {
@@ -120,7 +163,10 @@ async function main() {
 
           const img = new Image();
           img.src = frames[i].dataUrl;
-          await new Promise((res) => (img.onload = res));
+          await new Promise((res, rej) => {
+            img.onload = res;
+            img.onerror = () => rej(new Error(`Failed to load frame ${i + 1}`));
+          });
           ctx.drawImage(img, x, y + headerH, cellW, cellH);
           ctx.strokeStyle = "#334155";
           ctx.strokeRect(x, y, cellW, cellH + headerH);
@@ -130,6 +176,7 @@ async function main() {
     );
 
     const outPath = path.resolve(process.cwd(), opts.out);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
     await sheetPage.screenshot({ path: outPath, type: "png" });
     console.log(`Saved 3x3 contact sheet: ${outPath} (${totalW}x${totalH})`);
     if (errors.length > 0) {

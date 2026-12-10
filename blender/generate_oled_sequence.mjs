@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { resolveChromePath } from "../harness/chrome.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.resolve(__dirname, "oled_seq");
@@ -12,9 +13,10 @@ const H = 640;
 
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  const executablePath = resolveChromePath(CHROME_PATH, chromium);
   const browser = await chromium.launch({
     headless: true,
-    ...(CHROME_PATH ? { executablePath: CHROME_PATH } : {}),
+    executablePath,
   });
 
   try {

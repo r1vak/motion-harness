@@ -2,17 +2,18 @@
 
 Use this module alongside `CORE_MOTION.md` for Three.js / WebGL scenes. Target modern Three.js (`r170+`).
 
-## 1. Pinned API & Color Pipeline (Mandatory)
-- Import add-ons from `three/addons/...` (NEVER `three/examples/jsm/` legacy or removed `outputEncoding` / `sRGBEncoding`).
+## 1. Pinned API, Import Maps & Color Pipeline (Mandatory)
+- Import add-ons from `three/addons/...` (NEVER `three/examples/jsm/` legacy or removed `outputEncoding` / `sRGBEncoding`). In standalone HTML without a bundler, declare a `<script type="importmap">` mapping `"three"` and `"three/addons/"`.
 - Always configure physically accurate color and tone mapping:
   - `renderer.outputColorSpace = THREE.SRGBColorSpace;`
-  - `renderer.toneMapping = THREE.AgXToneMapping;`
-  - `renderer.toneMappingExposure = 1.05;` (tune between `0.9` and `1.3`).
+  - When rendering directly (no post-processing composer): `renderer.toneMapping = THREE.AgXToneMapping;` and `renderer.toneMappingExposure = 1.05;` (tune `0.9–1.3`).
+  - When using `pmndrs/postprocessing` `ToneMappingEffect`: set `renderer.toneMapping = THREE.NoToneMapping;` so the scene is not double tone-mapped.
+- For deterministic Playwright capture, pass `{ preserveDrawingBuffer: true }` to `WebGLRenderer` (or call `renderer.render(scene, camera)` synchronously inside `window.renderAt(t)`).
 - Clear and dispose geometries, materials, and render targets on teardown.
 
 ## 2. Lighting & Studio IBL
 - Metals, glass, and `clearcoat` read from **environment reflections**, not bare point lights.
-- Build a procedural studio environment via `PMREMGenerator` over custom high-contrast emissive Lightformer panels/strips (or a clean studio rig scene), rather than relying on bare `RoomEnvironment` defaults or unverified remote `.hdr` URLs.
+- Build a procedural studio environment via `PMREMGenerator.fromScene()` over custom high-contrast emissive `THREE.MeshBasicMaterial` panels/strips (or `<Lightformer>` inside `@react-three/drei`), rather than bare `RoomEnvironment` defaults or unverified remote `.hdr` URLs.
 - Use a deliberate ratio: strong warm/cool key panel + dark negative-fill side + crisp rim edge highlight so silhouettes separate cleanly from the backdrop.
 
 ## 3. Camera Optics & Rigging

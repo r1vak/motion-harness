@@ -6,7 +6,8 @@
   "description": "Deterministic time harness, 3x3 visual critique loop, and modular specs for studio-grade AI-coded motion, 3D, and GLSL shaders.",
   "scripts": {
     "sheet": "node harness/contact_sheet.mjs",
-    "export": "node harness/export_frames.mjs"
+    "export": "node harness/export_frames.mjs",
+    "check-parity": "node -e 'import(\"node:fs\").then(fs=>{const p=import(\"node:path\");return p}).then(async({default:path})=>{const fs=await import(\"node:fs\");const pairs=[[\"specs\",\"skills/motion-harness/references\"],[\"harness\",\"skills/motion-harness/scripts\",[\"template.html\",\"__pycache__\"]],[\"harness/template.html\",\"skills/motion-harness/assets/template.html\"]];for(const [a,b,skip=[]] of pairs){const sa=fs.statSync(a),sb=fs.statSync(b);if(sa.isFile()){if(!fs.readFileSync(a).equals(fs.readFileSync(b)))throw new Error(`Mismatch: ${a} vs ${b}`);}else{const fa=fs.readdirSync(a).filter(f=>!skip.includes(f)&&!f.startsWith(\".\")).sort();const fb=fs.readdirSync(b).filter(f=>!f.startsWith(\".\")).sort();if(JSON.stringify(fa)!==JSON.stringify(fb))throw new Error(`File list mismatch ${a} vs ${b}: ${fa} vs ${fb}`);for(const f of fa){if(!fs.readFileSync(path.join(a,f)).equals(fs.readFileSync(path.join(b,f))))throw new Error(`Content mismatch: ${path.join(a,f)} vs ${path.join(b,f)}`);}}}console.log(\"Parity check passed: specs/ <-> references/ and harness/ <-> scripts/+assets/\");})'"
   },
   "dependencies": {
     "gsap": "^3.15.1",

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motion Harness — Deterministic Starter (1080×1350)</title>
+  <style>
+    :root {
+      --bg-outer: #080A0F;
+      --bg-stage: #0D1117;
+      --ink: #F3F4F6;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #stage-wrap {
+      position: relative;
+      width: 1080px;
+      height: 1350px;
+      transform-origin: center center;
+      background: var(--bg-stage);
+      overflow: hidden;
+    }
+    #scene-canvas {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1350px;
+      display: block;
+    }
+    .safe-guide {
+      position: absolute;
+      inset: 86px;
+      border: 1px dashed rgba(56, 189, 248, 0.25);
+      pointer-events: none;
+    }
+    #hud {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      z-index: 50;
+    }
+    #hud button {
+      background: #1E293B;
+      color: #F8FAFC;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+    #hud input[type="range"] { width: 220px; }
+    body.export-mode #hud,
+    body.export-mode .safe-guide {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="scene-canvas" width="1080" height="1350"></canvas>
+    <div class="safe-guide"></div>
+  </div>
+
+  <div id="hud">
+    <button id="toggle-play">Pause</button>
+    <input id="scrubber" type="range" min="0" max="1" step="0.001" value="0" />
+    <span id="time-readout">t = 0.000</span>
+  </div>
+
+  <script>
+    // Deterministic PRNG (never use Math.random() inside animated scenes)
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+    const phase = (t, start, end) => clamp((t - start) / Math.max(1e-6, end - start));
+    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+
+    const STAGE_W = 1080;
+    const STAGE_H = 1350;
+    const DURATION_SEC = 6.0;
+    const params = new URLSearchParams(window.location.search);
+    const IS_EXPORT = params.get("export") === "1";
+    if (IS_EXPORT) document.body.classList.add("export-mode");
+
+    const wrap = document.getElementById("stage-wrap");
+    const canvas = document.getElementById("scene-canvas");
+    const ctx = canvas.getContext("2d");
+
+    function fitStage() {
+      if (IS_EXPORT) {
+        wrap.style.transform = "none";
+        return;
+      }
+      const scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H) * 0.94;
+      wrap.style.transform = `scale(${scale.toFixed(4)})`;
+    }
+    window.addEventListener("resize", fitStage);
+    fitStage();
+
+    // Seed static particles once deterministically
+    const rand = mulberry32(42);
+    const dots = Array.from({ length: 48 }, () => ({
+      x: 120 + rand() * (STAGE_W - 240),
+      y: 260 + rand() * (STAGE_H - 520),
+      r: 2 + rand() * 3.5,
+      offset: rand() * 0.25,
+    }));
+
+    window.__SCENE_READY__ = false;
+
+    // Pre-code 4-phase storyboard:
+    // Act I (0.00 -> 0.15): Instant hook geometry + headline visible at t=0.0
+    // Act II (0.15 -> 0.60): Sweeping arc & card reveal with staggered overlap
+    // Act III (0.60 -> 0.85): Hero hold so metrics stay legible
+    // Act IV (0.85 -> 1.00): Clean return to t=0.0 loop state
+    window.renderAt = function renderAt(tRaw) {
+      const t = clamp(tRaw, 0, 1);
+      ctx.fillStyle = "#0D1117";
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+
+      const pBuild = easeOutExpo(phase(t, 0.05, 0.55));
+      const pResolve = easeOutExpo(phase(t, 0.85, 1.0));
+      const loopProgress = pBuild * (1 - pResolve);
+
+      // Subtle background focal circle
+      const cx = STAGE_W / 2;
+      const cy = STAGE_H * 0.52;
+      const radius = 210 + loopProgress * 95;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Deterministic particles
+      for (const d of dots) {
+        const local = easeOutExpo(phase(t, d.offset, d.offset + 0.45));
+        const alpha = 0.25 + 0.65 * local * (1 - pResolve * 0.6);
+        ctx.fillStyle = `rgba(243, 244, 246, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y - loopProgress * 36, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hero headline — legible immediately at t=0.0 inside safe margins
+      ctx.fillStyle = "#F3F4F6";
+      ctx.font = "700 58px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText("DETERMINISTIC", 86, 170);
+      ctx.fillStyle = "#38BDF8";
+      ctx.fillText(`renderAt(${t.toFixed(2)})`, 86, 242);
+    };
+
+    // Preview loop (disabled when ?export=1 so Playwright controls every frame)
+    let playing = !IS_EXPORT;
+    let currentT = 0;
+    let lastTs = performance.now();
+    const scrubber = document.getElementById("scrubber");
+    const readout = document.getElementById("time-readout");
+    const btn = document.getElementById("toggle-play");
+
+    function paint(t) {
+      window.renderAt(t);
+      scrubber.value = t.toFixed(3);
+      readout.textContent = `t = ${t.toFixed(3)}`;
+    }
+
+    function tick(now) {
+      const dt = (now - lastTs) / 1000;
+      lastTs = now;
+      if (playing) {
+        currentT = (currentT + dt / DURATION_SEC) % 1;
+        paint(currentT);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    btn.addEventListener("click", () => {
+      playing = !playing;
+      btn.textContent = playing ? "Pause" : "Play";
+    });
+    scrubber.addEventListener("input", (e) => {
+      playing = false;
+      btn.textContent = "Play";
+      currentT = parseFloat(e.target.value);
+      paint(currentT);
+    });
+
+    paint(0);
+    window.__SCENE_READY__ = true;
+    if (!IS_EXPORT) requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

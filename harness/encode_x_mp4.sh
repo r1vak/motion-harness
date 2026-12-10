@@ -7,9 +7,12 @@ FPS="${3:-60}"
 SCALE_VF="${4:-}"
 
 if [ -n "${SCALE_VF}" ]; then
-  VF_CHAIN="${SCALE_VF},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+  if [[ "${SCALE_VF}" == scale=* && "${SCALE_VF}" != *,* && "${SCALE_VF}" != *out_color_matrix=* ]]; then
+    SCALE_VF="${SCALE_VF}:out_color_matrix=bt709"
+  fi
+  VF_CHAIN="${SCALE_VF},format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
 else
-  VF_CHAIN="setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+  VF_CHAIN="scale=iw:ih:out_color_matrix=bt709,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
 fi
 
 ffmpeg -y \
@@ -18,7 +21,6 @@ ffmpeg -y \
   -vf "${VF_CHAIN}" \
   -c:v libx264 \
   -profile:v high \
-  -level 4.2 \
   -crf 15 \
   -pix_fmt yuv420p \
   -colorspace bt709 \

@@ -1,4 +1,4 @@
-import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Easing, interpolate, useCurrentFrame} from 'remotion';
 
 type Scene01Props = {
   readonly accent: string;
@@ -8,7 +8,6 @@ const COMMAND_TEXT = 'vektor deploy --prod';
 
 export const Scene01CommandHook: React.FC<Scene01Props> = ({accent}) => {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
 
   // Fast 12-frame focal settle locking strictly to scale(1) so typography stays rock-solid
   const line1Scale = interpolate(frame, [0, 12], [1.025, 1], {
@@ -38,11 +37,6 @@ export const Scene01CommandHook: React.FC<Scene01Props> = ({accent}) => {
   const cursorVisible = frame < 66;
 
   // Enter keycap tactile slam at frames 66..84
-  const enterSpring = spring({
-    frame: Math.max(0, frame - 66),
-    fps,
-    config: {damping: 14, stiffness: 280},
-  });
   const keyPress =
     frame >= 66 && frame <= 84 ? Math.sin(interpolate(frame, [66, 84], [0, Math.PI])) : 0;
   const launched = frame >= 70;
@@ -248,7 +242,7 @@ export const Scene01CommandHook: React.FC<Scene01Props> = ({accent}) => {
               border: '1px solid rgba(255,255,255,0.14)',
               transform:
                 frame >= 66 && frame <= 84
-                  ? `translate3d(0, ${keyPress * 5}px, 0) scale(${1 - keyPress * 0.07 + enterSpring * 0.0})`
+                  ? `translate3d(0, ${keyPress * 5}px, 0) scale(${1 - keyPress * 0.07})`
                   : 'none',
               boxShadow: launched
                 ? '0 0 28px rgba(56,189,248,0.45)'

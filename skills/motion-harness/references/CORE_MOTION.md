@@ -4,12 +4,13 @@ Load this core spec in every coded animation session. Pair it with **only one** 
 
 ## 1. Deterministic Time Contract (Mandatory)
 - Expose `window.renderAt(t)` where `t` is normalized progress in `[0, 1]`.
+- Set `window.__SCENE_READY__ = false` while async assets/fonts load, await `document.fonts.ready`, render `t = 0`, then set `window.__SCENE_READY__ = true`.
 - NEVER drive state with `requestAnimationFrame` delta increments (`x += 0.01`, `clock.getDelta()`) or `Math.random()`.
 - Use a deterministic seeded PRNG (`mulberry32`) for any particle, noise seed, or jitter.
 - Outside `?export=1`, the preview loop calls `window.renderAt(t)` so playback is identical on 60Hz, 120Hz, and offline capture.
 
 ## 2. Logical Viewport & Safe Zones
-- Lock logical coordinates to **`1080x1350` (4:5)** or **`1080x1440` (3:4)** for vertical feed video, or explicit `1920x1080` for widescreen web. Scale down with CSS `transform` for small preview windows—never reflow geometry to `window.innerWidth`.
+- Lock logical coordinates to **`1080x1350` (4:5)** or **`1080x1440` (3:4)** for vertical feed video, or explicit `1920x1080` for widescreen web. Match `--width`/`--height` to the scene stage, and scale previews with CSS `transform`—never reflow geometry to `window.innerWidth`.
 - Keep critical typography, labels, and focal points inside an **8% margin** (`>= 86px` on 1080px width) and avoid the bottom 12% if player controls may overlap.
 
 ## 3. Pre-Code 4-Phase Storyboard
@@ -30,5 +31,5 @@ Use a normalized phase helper: `clamp((t - start) / (end - start), 0, 1)`.
 
 ## 5. Visual Critique Loop (Never One-Shot)
 - Never treat the first render as final.
-- Run `npm run sheet -- <scene-url>` to capture a 3x3 contact sheet (`t = 0.00` to `1.00`).
-- Inspect all 9 frames for: dead/empty `t = 0`, clipped edges, unreadable type, flat contrast, or awkward overlap. Patch and re-check for 2–3 iterations.
+- Wait for `document.fonts.ready` and `window.__SCENE_READY__ !== false`, then capture a 3x3 contact sheet (`t = 0.00` to `1.00`): `npm run sheet -- <scene.html> --width <W> --height <H>` (full repo) or `node <skill-dir>/scripts/contact_sheet.mjs <scene.html> --width <W> --height <H>` (standalone skill).
+- Inspect all 9 frames for: dead/empty `t = 0`, clipped edges/descenders, glyph shimmer on holds, flat contrast, or awkward overlap. Patch and re-check for 2–3 iterations.

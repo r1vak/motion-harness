@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,15 +11,19 @@ def parse_args():
     argv = sys.argv
     if "--" not in argv:
         raise RuntimeError(
-            "Usage: Blender --background --factory-startup --python harness/blender_contact_sheet.py -- <scene.py> <out.png> [width] [height]"
+            "Usage: Blender --background --factory-startup --python blender_contact_sheet.py -- <scene.py> [out.png] [width] [height]"
         )
     args = argv[argv.index("--") + 1 :]
-    if len(args) < 2:
-        raise RuntimeError("Missing <scene.py> or <out.png>")
+    if len(args) < 1:
+        raise RuntimeError(
+            "Missing <scene.py>. Usage: ... -- <scene.py> [out.png] [width] [height]"
+        )
     scene_path = os.path.abspath(args[0])
-    out_png = os.path.abspath(args[1])
+    out_png = os.path.abspath(args[1] if len(args) >= 2 else "blender_contact_sheet.png")
     width = int(args[2]) if len(args) >= 3 else 640
     height = int(args[3]) if len(args) >= 4 else 360
+    if width <= 0 or height <= 0:
+        raise RuntimeError(f"Invalid width/height: {width}x{height}")
     return scene_path, out_png, width, height
 
 
@@ -33,8 +38,20 @@ def load_scene_module(scene_path):
     return mod
 
 
+def preflight_stitcher():
+    harness_dir = os.path.dirname(os.path.abspath(__file__))
+    stitch_js = os.path.join(harness_dir, "stitch_sheet.mjs")
+    if not os.path.exists(stitch_js):
+        raise RuntimeError(f"Missing stitch_sheet.mjs at {stitch_js}")
+    if shutil.which("node") is None:
+        raise RuntimeError("Node.js ('node') not found on PATH; required to stitch contact sheet.")
+    subprocess.run(["node", stitch_js, "--check"], check=True)
+    return stitch_js
+
+
 def main():
     scene_path, out_png, width, height = parse_args()
+    stitch_js = preflight_stitcher()
     mod = load_scene_module(scene_path)
 
     scene = mod.build_scene()
@@ -56,8 +73,6 @@ def main():
             bpy.ops.render.render(write_still=True)
             print(f"Rendered sheet frame {i + 1}/9 (t={t:.3f})")
 
-        harness_dir = os.path.dirname(os.path.abspath(__file__))
-        stitch_js = os.path.join(harness_dir, "stitch_sheet.mjs")
         subprocess.run(["node", stitch_js, tmp_dir, out_png], check=True)
     finally:
         for f in os.listdir(tmp_dir):
